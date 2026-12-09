@@ -1,0 +1,73 @@
+# Practical 3 - Sahil Dave (T077)
+import pandas as pd
+import matplotlib.pyplot as plt
+from sklearn.preprocessing import MinMaxScaler, StandardScaler
+
+print("Practical 3 | Name: Sahil Dave | Roll No: T077\n")
+
+# 1. Load dataset
+df = pd.read_csv("Iris.csv").drop(columns=["Id"])
+num_cols = ["SepalLengthCm", "SepalWidthCm", "PetalLengthCm", "PetalWidthCm"]
+cat_cols = ["Species"]
+
+# 2. Data Cleaning (Text format, duplicates, missing values, outliers)
+for col in cat_cols:
+    df[col] = df[col].str.strip().str.title()
+
+df = df.drop_duplicates().reset_index(drop=True)
+
+for col in num_cols:
+    df[col] = df[col].fillna(df[col].median())
+for col in cat_cols:
+    df[col] = df[col].fillna(df[col].mode()[0])
+
+for col in num_cols:
+    Q1, Q3 = df[col].quantile(0.25), df[col].quantile(0.75)
+    IQR = Q3 - Q1
+    df[col] = df[col].clip(Q1 - 1.5 * IQR, Q3 + 1.5 * IQR)
+
+print("Cleaned shape:", df.shape)
+print("Remaining missing values:", df.isnull().sum().sum())
+
+# 3. Feature Scaling (Normalization & Standardization)
+norm_df = pd.DataFrame(MinMaxScaler().fit_transform(df[num_cols]), columns=num_cols)
+std_df = pd.DataFrame(StandardScaler().fit_transform(df[num_cols]), columns=num_cols)
+
+print("\nNormalization (MinMaxScaler [0, 1]):\n", norm_df.describe().loc[["min", "mean", "max"]].round(2))
+print("\nStandardization (StandardScaler Mean=0, Std=1):\n", std_df.describe().loc[["mean", "std", "min", "max"]].round(2))
+
+# 4. Feature Dummification (One-Hot Encoding)
+df_encoded = pd.get_dummies(df, columns=cat_cols, drop_first=False, dtype=int)
+dummy_cols = [c for c in df_encoded.columns if c.startswith("Species_")]
+
+# Combine standardized numerical features with dummy columns
+final_df = df_encoded.copy()
+final_df[num_cols] = std_df[num_cols]
+
+print("\nShape before dummification:", df.shape)
+print("Shape after dummification:", final_df.shape)
+print("Dummy columns created:", dummy_cols)
+print("\nFinal ML-ready DataFrame (first 5 rows):\n", final_df.head())
+
+# 5. Visualizations
+# Plot 1: Before Scaling vs Normalization vs Standardization
+fig, axes = plt.subplots(1, 3, figsize=(14, 4))
+for ax, data, title in [
+    (axes[0], df, "Before Scaling"),
+    (axes[1], norm_df, "Normalization (MinMaxScaler)"),
+    (axes[2], std_df, "Standardization (StandardScaler)"),
+]:
+    data[["SepalLengthCm", "SepalWidthCm", "PetalLengthCm", "PetalWidthCm"]].plot(kind="kde", ax=ax)
+    ax.set_title(title)
+    ax.set_xlabel("Value")
+fig.suptitle("Feature Scaling Comparison - Sahil Dave (T077)")
+plt.tight_layout()
+plt.show()
+
+# Plot 2: Dummy Feature Frequencies
+plt.figure(figsize=(8, 4))
+final_df[dummy_cols].sum().sort_values().plot(kind="barh", color="steelblue")
+plt.title("Count of 1s in Dummified Species Columns - Sahil Dave (T077)")
+plt.xlabel("Count")
+plt.tight_layout()
+plt.show()
