@@ -1,0 +1,103 @@
+# Practical 2 - Sahil Dave (T077)
+import pandas as pd
+import matplotlib.pyplot as plt
+from sklearn.preprocessing import MinMaxScaler, StandardScaler
+
+print("Practical 2 | Name: Sahil Dave | Roll No: T077\n")
+
+# 1. Read CSV and JSON files into DataFrames
+csv_df = pd.read_csv("Iris.csv")
+json_df = pd.read_json("iris.json")
+
+json_df = json_df.rename(columns={
+    "sepalLength": "SepalLengthCm",
+    "sepalWidth": "SepalWidthCm",
+    "petalLength": "PetalLengthCm",
+    "petalWidth": "PetalWidthCm",
+    "species": "Species",
+})
+json_df["Species"] = "Iris-" + json_df["Species"].str.strip().str.lower()
+
+df = csv_df.drop(columns=["Id"]).copy()
+print("CSV shape:", csv_df.shape, "| JSON shape:", json_df.shape)
+print(df.head())
+
+# 2. Data Cleaning (Text format, duplicates, missing values)
+df["Species"] = df["Species"].str.strip().str.title()
+df = df.drop_duplicates().reset_index(drop=True)
+print("\nMissing values before cleaning:\n", df.isnull().sum())
+
+num_cols = ["SepalLengthCm", "SepalWidthCm", "PetalLengthCm", "PetalWidthCm"]
+for col in num_cols:
+    df[col] = df[col].fillna(df[col].median())
+df["Species"] = df["Species"].fillna(df["Species"].mode()[0])
+
+print("\nMissing values after cleaning:", df.isnull().sum().sum())
+
+# 3. Handle Outliers (IQR capping) + Boxplots
+df_before_outliers = df.copy()
+
+for col in num_cols:
+    Q1 = df[col].quantile(0.25)
+    Q3 = df[col].quantile(0.75)
+    IQR = Q3 - Q1
+    df[col] = df[col].clip(Q1 - 1.5 * IQR, Q3 + 1.5 * IQR)
+
+fig, axes = plt.subplots(1, 2, figsize=(10, 4))
+pd.DataFrame({"Before": df_before_outliers["SepalWidthCm"], "After": df["SepalWidthCm"]}).plot(kind="box", ax=axes[0])
+axes[0].set_title("Sepal Width (Outliers Handled)")
+
+pd.DataFrame({"Before": df_before_outliers["PetalLengthCm"], "After": df["PetalLengthCm"]}).plot(kind="box", ax=axes[1])
+axes[1].set_title("Petal Length (Outliers Handled)")
+fig.suptitle("Outlier Handling - Sahil Dave (T077)")
+plt.tight_layout()
+plt.show()
+
+# 4. Transform, Filter, Sort, Group + Bar & Scatter Plots
+df["Petal_Area"] = (df["PetalLengthCm"] * df["PetalWidthCm"]).round(2)
+
+filtered_df = df[(df["SepalLengthCm"] > 6.0) & (df["PetalLengthCm"] >= 4.5)]
+sorted_df = df.sort_values(by="Petal_Area", ascending=False)
+grouped_df = df.groupby("Species")[["SepalLengthCm", "Petal_Area"]].mean().round(2)
+json_grouped = json_df.groupby("Species")[num_cols].mean().round(2)
+
+print("Filtered rows (SepalLengthCm > 6.0 & PetalLengthCm >= 4.5):", len(filtered_df))
+print("\nTop 5 by Petal Area:\n", sorted_df[["Species", "PetalLengthCm", "PetalWidthCm", "Petal_Area"]].head())
+print("\nCSV Average Sepal Length & Petal Area by Species:\n", grouped_df)
+print("\nJSON Average Measurements by Species:\n", json_grouped)
+
+fig, axes = plt.subplots(1, 2, figsize=(11, 4))
+grouped_df["Petal_Area"].plot(kind="bar", ax=axes[0], color="teal")
+axes[0].set_title("Avg Petal Area by Species")
+axes[0].set_ylabel("Petal Area (cm^2)")
+axes[0].tick_params(axis="x", rotation=0)
+
+for species, group in df.groupby("Species"):
+    axes[1].scatter(group["PetalLengthCm"], group["PetalWidthCm"], label=species, alpha=0.8)
+axes[1].set_title("Petal Length vs Petal Width")
+axes[1].set_xlabel("Petal Length (cm)")
+axes[1].set_ylabel("Petal Width (cm)")
+axes[1].legend()
+fig.suptitle("Iris Data Analysis - Sahil Dave (T077)")
+plt.tight_layout()
+plt.show()
+
+# 5. Scaling Preview (MinMaxScaler & StandardScaler) + KDE Plots
+minmax_df = pd.DataFrame(MinMaxScaler().fit_transform(df[num_cols]), columns=num_cols)
+std_df = pd.DataFrame(StandardScaler().fit_transform(df[num_cols]), columns=num_cols)
+
+print("MinMaxScaler summary:\n", minmax_df.describe().loc[["min", "mean", "max"]].round(2))
+print("\nStandardScaler summary:\n", std_df.describe().loc[["mean", "std", "min", "max"]].round(2))
+
+fig, axes = plt.subplots(1, 3, figsize=(14, 4))
+for ax, data, title in [
+    (axes[0], df, "Before Scaling"),
+    (axes[1], minmax_df, "MinMaxScaler [0, 1]"),
+    (axes[2], std_df, "StandardScaler (Mean=0, Std=1)"),
+]:
+    data[["SepalLengthCm", "SepalWidthCm", "PetalLengthCm"]].plot(kind="kde", ax=ax)
+    ax.set_title(title)
+    ax.set_xlabel("Value")
+fig.suptitle("Feature Scaling Preview - Sahil Dave (T077)")
+plt.tight_layout()
+plt.show()
